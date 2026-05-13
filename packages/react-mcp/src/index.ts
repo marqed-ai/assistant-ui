@@ -34,9 +34,12 @@ export * as McpManagerPrimitive from "./primitives/manager";
 export * as McpServerPrimitive from "./primitives/server";
 export * as McpAddFormPrimitive from "./primitives/addForm";
 
-// Per-server scope provider (used by the iteration primitives, also useful
-// when rendering server UI outside the iteration primitives).
+// Per-server scope providers. The iteration primitives wrap each item in
+// the appropriate ByIndex provider. The ById provider is useful for
+// rendering server UI outside the iteration primitives (static id known).
 export { McpServerByIdProvider } from "./context/McpServerByIdProvider";
+export { McpConnectorByIndexProvider } from "./context/McpConnectorByIndexProvider";
+export { McpCustomServerByIndexProvider } from "./context/McpCustomServerByIndexProvider";
 
 // OAuth callback
 export {
@@ -61,4 +64,5 @@ export type {
   MCPManagerState,
   MCPServerMethods,
   MCPManagerMethods,
+  MCPServerQuery,
 } from "./mcp-scope";

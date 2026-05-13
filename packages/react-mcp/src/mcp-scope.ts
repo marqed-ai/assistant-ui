@@ -76,9 +76,19 @@ export type MCPServerMethods = {
   completeAuth: (callbackUrl: string) => Promise<void>;
 };
 
+export type MCPServerQuery =
+  | { id: string }
+  | { kind: "connector"; index: number }
+  | { kind: "custom"; index: number };
+
 export type MCPManagerMethods = {
   getState: () => MCPManagerState;
-  server: (lookup: { id: string }) => MCPServerMethods;
+  /** Look up a server by id, or by index within its kind. */
+  server: (query: MCPServerQuery) => MCPServerMethods;
+  /** Convenience: equivalent to `server({ kind: "connector", index })`. */
+  connector: (query: { index: number }) => MCPServerMethods;
+  /** Convenience: equivalent to `server({ kind: "custom", index })`. */
+  customServer: (query: { index: number }) => MCPServerMethods;
   addCustomServer: (input: {
     name: string;
     url: string;
@@ -94,7 +104,7 @@ declare module "@assistant-ui/store" {
     };
     mcpServer: {
       methods: MCPServerMethods;
-      meta: { source: "mcp"; query: { id: string } };
+      meta: { source: "mcp"; query: MCPServerQuery };
     };
   }
 }

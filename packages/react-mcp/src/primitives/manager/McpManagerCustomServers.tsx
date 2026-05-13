@@ -1,30 +1,64 @@
 import { type FC, type ReactNode, memo, useMemo } from "react";
-import { useAuiState } from "@assistant-ui/store";
-import { McpServerByIdProvider } from "../../context/McpServerByIdProvider";
+import { RenderChildrenWithAccessor, useAuiState } from "@assistant-ui/store";
+import { McpCustomServerByIndexProvider } from "../../context/McpCustomServerByIndexProvider";
+import type { MCPServerState } from "../../mcp-scope";
 
 export namespace McpManagerPrimitiveCustomServers {
   export type Props = {
-    children: ReactNode;
+    /**
+     * Render function called once per custom server. Receives a lazy
+     * `server` accessor — reading it inside the render function subscribes
+     * to that server's state.
+     */
+    children: (value: { server: MCPServerState }) => ReactNode;
   };
 }
 
-export const McpManagerPrimitiveCustomServers: FC<McpManagerPrimitiveCustomServers.Props> =
-  memo(({ children }) => {
-    const ids = useAuiState((s) =>
-      s.mcp.customServers.map((c) => c.id).join("\n"),
-    );
-    const idList = useMemo(() => (ids ? ids.split("\n") : []), [ids]);
+const McpManagerPrimitiveCustomServersInner: FC<{
+  children: (value: { server: MCPServerState }) => ReactNode;
+}> = ({ children }) => {
+  const length = useAuiState((s) => s.mcp.customServers.length);
 
-    return (
-      <>
-        {idList.map((id) => (
-          <McpServerByIdProvider key={id} id={id}>
-            {children}
-          </McpServerByIdProvider>
-        ))}
-      </>
-    );
-  });
+  return useMemo(() => {
+    if (length === 0) return null;
+    return Array.from({ length }, (_, index) => (
+      <McpCustomServerByIndexProvider key={index} index={index}>
+        <RenderChildrenWithAccessor
+          getItemState={(aui) => aui.mcp().customServer({ index }).getState()}
+        >
+          {(getItem) =>
+            children({
+              get server() {
+                return getItem();
+              },
+            })
+          }
+        </RenderChildrenWithAccessor>
+      </McpCustomServerByIndexProvider>
+    ));
+  }, [length, children]);
+};
+
+/**
+ * Renders all user-added custom servers persisted in storage.
+ *
+ * @example
+ * ```tsx
+ * <McpManagerPrimitive.CustomServers>
+ *   {() => (
+ *     <McpServerPrimitive.Root>
+ *       <McpServerPrimitive.Name />
+ *       <McpServerPrimitive.RemoveButton>Remove</McpServerPrimitive.RemoveButton>
+ *     </McpServerPrimitive.Root>
+ *   )}
+ * </McpManagerPrimitive.CustomServers>
+ * ```
+ */
+export const McpManagerPrimitiveCustomServers: FC<McpManagerPrimitiveCustomServers.Props> =
+  memo(
+    McpManagerPrimitiveCustomServersInner,
+    (prev, next) => prev.children === next.children,
+  );
 
 McpManagerPrimitiveCustomServers.displayName =
   "McpManagerPrimitive.CustomServers";

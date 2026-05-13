@@ -181,9 +181,26 @@ export const McpManagerResource = resource(
       });
     }, [toolkit, clientRef]);
 
+    const serverByKind = (kind: "connector" | "custom", index: number) => {
+      const list =
+        kind === "connector" ? state.connectors : state.customServers;
+      const entry = list[index];
+      if (!entry) {
+        throw new Error(
+          `McpManagerResource: no ${kind} at index ${index} (length ${list.length})`,
+        );
+      }
+      return lookup.get({ key: entry.id });
+    };
+
     return {
       getState: () => state,
-      server: ({ id }) => lookup.get({ key: id }),
+      server: (query) => {
+        if ("id" in query) return lookup.get({ key: query.id });
+        return serverByKind(query.kind, query.index);
+      },
+      connector: ({ index }) => serverByKind("connector", index),
+      customServer: ({ index }) => serverByKind("custom", index),
       addCustomServer: async ({ name, url, auth }) => {
         const record: MCPCustomServerRecord = {
           id:
