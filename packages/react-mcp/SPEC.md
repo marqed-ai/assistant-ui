@@ -7,21 +7,22 @@ External API spec for the MCP integration package. Mirrors `@assistant-ui/react-
 `react-mcp` is the **user-facing** configuration surface for MCP servers in an assistant-ui app. Two ways a server reaches the user:
 
 - **Connector** — A preset declared by the app developer (`defineConnector(...)`). User just connects (and authenticates).
-- **Custom server** — User supplies URL, name, auth, via `<McpAddFormPrimitive.*>`.
+- **Custom server** — User supplies URL, name, auth, via `<McpAddFormPrimitive.*>`. Hide the add UI to disable.
 
-Both share one connection lifecycle and one persisted state surface.
+Both share one connection lifecycle, one persisted state surface, and one tool registration path.
 
-**Tools only.** v1 lists and invokes tools. Resources, prompts, sampling, server-pushed list updates, and resumable sessions are deferred.
+**Tools only.** v1 lists and invokes tools, registering them as **frontend tools** with `modelContext` so a connected chat runtime sees them automatically. Resources, prompts, sampling, server-pushed list updates, and resumable sessions are deferred.
 
 **Three auth modes only:** OAuth (PKCE + RFC 7591 DCR), Bearer, None.
 
-**No auto-reconnect.** Connect/disconnect is user-driven. A failed connection sets `connectionState: "error"` with `lastError` and stops; the UI surfaces a reconnect button.
+**No auto-reconnect.** Connect/disconnect is user-driven. A failed connection sets `connectionState: "error"` and stops; the UI surfaces a reconnect button.
 
 ## Design principles
 
-- **One source of truth.** All persisted state goes through a `MCPStorage` tap resource. localStorage is the default; swap by passing a different resource element.
-- **Tap-first.** Connection lifecycle and tool lists are tap state. Components read via `useAuiState`.
-- **Unstyled primitives.** `data-*` attributes for styling, no CSS, no business logic in components — matches `SpanPrimitive`.
+- **One entry point.** `McpManagerResource` — mount via `useAui({ mcp: McpManagerResource(...) })`. No provider wrapper, no imperative hooks.
+- **Tap-first.** Connection lifecycle, tool lists, and tool registration are tap state. Components read via `useAuiState`; methods called via `aui.mcp().x()` in callbacks (never during render).
+- **One source of truth.** Persisted state goes through `MCPStorage` (a tap resource). `McpLocalStorage` is the default; swap by passing a different resource.
+- **Unstyled primitives.** `data-*` attributes for styling, no CSS, no business logic — matches `SpanPrimitive`.
 - **Token refresh is internal.** Refresh runs inside the OAuth strategy on 401. A failed refresh transitions to `authRequired`.
 
 ## Package layout
@@ -29,100 +30,69 @@ Both share one connection lifecycle and one persisted state surface.
 ```
 packages/react-mcp/
 ├── src/
-│   ├── mcp-scope.ts                          ScopeRegistry augmentation
-│   ├── connector.ts                          defineConnector()
+│   ├── mcp-scope.ts                            ScopeRegistry augmentation
+│   ├── connector.ts                            defineConnector()
 │   ├── resources/
-│   │   ├── MCPManagerResource.tsx
-│   │   ├── MCPServerResource.tsx
+│   │   ├── McpManagerResource.ts               root; auto-mounts modelContext
+│   │   ├── McpServerResource.ts                per-server
 │   │   └── storage/
-│   │       ├── MCPLocalStorage.ts
-│   │       ├── MCPMemoryStorage.ts
-│   │       └── MCPCustomStorage.ts
+│   │       ├── McpLocalStorage.ts
+│   │       ├── McpMemoryStorage.ts
+│   │       └── McpCustomStorage.ts
 │   ├── auth/
-│   │   ├── types.ts                          MCPAuthConfig, MCPPersistedAuthState
-│   │   ├── createOAuthProvider.ts            OAuthClientProvider implementation
-│   │   └── buildHeaders.ts                   for bearer / none
+│   │   ├── types.ts                            MCPAuthConfig, MCPPersistedAuthState
+│   │   ├── createOAuthProvider.ts              OAuthClientProvider implementation
+│   │   └── buildHeaders.ts                     for bearer / none
 │   ├── context/
-│   │   ├── MCPProvider.tsx
-│   │   └── MCPServerByIdProvider.tsx
+│   │   └── McpServerByIdProvider.tsx           scopes a subtree to one server
 │   ├── primitives/
-│   │   ├── manager.ts                        barrel (McpManagerPrimitive)
-│   │   ├── manager/
-│   │   │   ├── McpManagerRoot.tsx
-│   │   │   ├── McpManagerConnectors.tsx
-│   │   │   ├── McpManagerCustomServers.tsx
-│   │   │   └── McpManagerAddCustomTrigger.tsx
-│   │   ├── server.ts                         barrel (McpServerPrimitive)
-│   │   ├── server/
-│   │   │   ├── McpServerRoot.tsx
-│   │   │   ├── McpServerIcon.tsx
-│   │   │   ├── McpServerName.tsx
-│   │   │   ├── McpServerStatus.tsx
-│   │   │   ├── McpServerError.tsx
-│   │   │   ├── McpServerConnectButton.tsx
-│   │   │   ├── McpServerDisconnectButton.tsx
-│   │   │   ├── McpServerRemoveButton.tsx
-│   │   │   ├── McpServerOAuthLink.tsx
-│   │   │   ├── McpServerTools.tsx
-│   │   │   └── McpServerToolName.tsx
-│   │   ├── addForm.ts                        barrel (McpAddFormPrimitive)
-│   │   └── addForm/
-│   │       ├── McpAddFormRoot.tsx
-│   │       ├── McpAddFormNameField.tsx
-│   │       ├── McpAddFormUrlField.tsx
-│   │       ├── McpAddFormAuthSelect.tsx
-│   │       ├── McpAddFormAuthFields.tsx
-│   │       ├── McpAddFormSubmit.tsx
-│   │       ├── McpAddFormCancel.tsx
-│   │       └── McpAddFormError.tsx
+│   │   ├── manager.ts                          barrel (McpManagerPrimitive.*)
+│   │   ├── manager/{Root,Connectors,CustomServers,AddCustomTrigger}.tsx
+│   │   ├── server.ts                           barrel (McpServerPrimitive.*)
+│   │   ├── server/{Root,Icon,Name,Status,Error,ConnectButton,DisconnectButton,RemoveButton,OAuthLink,Tools,ToolName}.tsx
+│   │   ├── addForm.ts                          barrel (McpAddFormPrimitive.*)
+│   │   └── addForm/{Root,NameField,UrlField,AuthSelect,AuthFields,Submit,Cancel,Error}.tsx
 │   ├── hooks/
-│   │   ├── useMcpManager.ts
-│   │   ├── useMcpTools.ts
 │   │   └── useMcpOAuthCallback.tsx
 │   └── index.ts
-├── package.json
-├── tsconfig.json
 └── SPEC.md
 ```
 
-```jsonc
-// package.json
-{
-  "name": "@assistant-ui/react-mcp",
-  "dependencies": {
-    "@assistant-ui/store": "workspace:*",
-    "@assistant-ui/tap": "workspace:*",
-    "@modelcontextprotocol/sdk": "^1.29.0",
-    "@radix-ui/react-primitive": "^2.1.4"
-  },
-  "peerDependencies": { "react": "^18 || ^19" }
-}
-```
+## Public API surface
 
-Single `.` export.
+After the v0.1 simplification, the package exports exactly:
 
----
+| Export | Purpose |
+| --- | --- |
+| `McpManagerResource` | Root tap resource — mount via `useAui({ mcp: McpManagerResource({...}) })`. Auto-registers connected tools with `modelContext`. |
+| `McpServerResource` | Per-server resource (advanced — used internally by `McpManagerResource`) |
+| `McpLocalStorage`, `McpMemoryStorage`, `McpCustomStorage` | Storage resource factories |
+| `defineConnector` | Identity-typed helper for `MCPConnector` objects |
+| `McpManagerPrimitive.*`, `McpServerPrimitive.*`, `McpAddFormPrimitive.*` | Unstyled UI primitives |
+| `McpServerByIdProvider` | Scope a subtree to one server (used by iteration primitives; useful standalone) |
+| `useMcpOAuthCallback`, `McpOAuthCallback` | OAuth callback page handlers |
+
+There is no `MCPProvider` (mount the resource directly with `useAui`), no `useMcpManager` (`useAui().mcp()` in callbacks per the [tap skill](/.claude/skills/tap/SKILL.md)), no `useMcpTools` (auto-registered via `modelContext`), no `canAddCustom` (hide the add-UI to disable), no `mcpRuntimeToolsToAiSdkTools` (the runtime sees tools through `modelContext`).
 
 ## 1. Types
 
 ### 1.1 Connector
 
 ```ts
-export type MCPConnector = {
+type MCPConnector = {
   id: string;
   name: string;
   url: string;
-  icon?: string;                       // URL only — keep types primitive
+  icon?: string;
   auth: MCPAuthConfig;
 };
-
-export function defineConnector(c: MCPConnector): MCPConnector;
+defineConnector(c: MCPConnector): MCPConnector;
 ```
 
 ### 1.2 Custom server record (persisted)
 
 ```ts
-export type MCPCustomServerRecord = {
+type MCPCustomServerRecord = {
   id: string;
   name: string;
   url: string;
@@ -134,35 +104,23 @@ export type MCPCustomServerRecord = {
 ### 1.3 Live state
 
 ```ts
-export type MCPServerKind = "connector" | "custom";
+type MCPServerKind = "connector" | "custom";
 
-export type MCPConnectionState =
-  | "disconnected"
-  | "authRequired"
-  | "authPending"
-  | "connecting"
-  | "connected"
-  | "error";
+type MCPConnectionState =
+  | "disconnected" | "authRequired" | "authPending"
+  | "connecting" | "connected" | "error";
 
-export type MCPToolInfo = {
-  name: string;
-  description?: string;
-  inputSchema: unknown;
-};
+type MCPToolInfo = { name: string; description?: string; inputSchema: unknown };
 
-export type MCPServerState = {
-  id: string;
-  kind: MCPServerKind;
-  name: string;
-  url: string;
-  icon?: string;
-  connectionState: MCPConnectionState;
+type MCPServerState = {
+  id: string; kind: MCPServerKind; name: string; url: string;
+  icon?: string; connectionState: MCPConnectionState;
   lastError: { message: string } | null;
   tools: MCPToolInfo[];
-  authorizationUrl: string | null;     // set when authRequired
+  authorizationUrl: string | null;
 };
 
-export type MCPManagerState = {
+type MCPManagerState = {
   servers: MCPServerState[];
   connectors: MCPServerState[];
   customServers: MCPServerState[];
@@ -170,31 +128,9 @@ export type MCPManagerState = {
 };
 ```
 
-### 1.4 Scopes
+### 1.4 Scope registration
 
 ```ts
-// mcp-scope.ts
-type MCPManagerMethods = {
-  getState: () => MCPManagerState;
-  server: (lookup: { id: string }) => MCPServerMethods;
-  addCustomServer: (input: {
-    name: string;
-    url: string;
-    auth: MCPAuthConfig;
-  }) => Promise<string>;
-  removeServer: (id: string) => Promise<void>;
-};
-
-type MCPServerMethods = {
-  getState: () => MCPServerState;
-  connect: () => Promise<void>;
-  disconnect: () => Promise<void>;
-  remove: () => Promise<void>;
-  callTool: (name: string, args: unknown) => Promise<unknown>;
-  /** OAuth only: pass full callback URL (window.location.href) */
-  completeAuth: (callbackUrl: string) => Promise<void>;
-};
-
 declare module "@assistant-ui/store" {
   interface ScopeRegistry {
     mcp: { methods: MCPManagerMethods };
@@ -204,18 +140,31 @@ declare module "@assistant-ui/store" {
     };
   }
 }
+
+type MCPManagerMethods = {
+  getState: () => MCPManagerState;
+  server: (lookup: { id: string }) => MCPServerMethods;
+  addCustomServer: (input: { name: string; url: string; auth: MCPAuthConfig }) => Promise<string>;
+  removeServer: (id: string) => Promise<void>;
+};
+
+type MCPServerMethods = {
+  getState: () => MCPServerState;
+  connect: () => Promise<void>;
+  disconnect: () => Promise<void>;
+  remove: () => Promise<void>;
+  callTool: (name: string, args: unknown) => Promise<unknown>;
+  readResource: (uri: string) => Promise<unknown>;
+  completeAuth: (callbackUrl: string) => Promise<void>;
+};
 ```
 
-Two scopes. Storage is **not** a registered scope — it's a sub-resource of the manager, configured via `MCPProvider`'s `storage` prop.
-
----
+`McpManagerResource` calls `attachTransformScopes` to **auto-mount the `modelContext` scope** when no ancestor provides it. When a chat runtime adapter (which mounts `modelContext` itself) is present, `react-mcp` registers its tools into the existing scope; otherwise it brings one along.
 
 ## 2. Storage
 
-A simple async interface, backed by a tap resource so swappability is uniform.
-
 ```ts
-export type MCPStorage = {
+type MCPStorage = {
   loadCustomServers: () => Promise<MCPCustomServerRecord[]>;
   saveCustomServers: (records: MCPCustomServerRecord[]) => Promise<void>;
   loadAuthState: (serverId: string) => Promise<MCPPersistedAuthState | null>;
@@ -223,276 +172,188 @@ export type MCPStorage = {
   clearAuthState: (serverId: string) => Promise<void>;
 };
 
-export type MCPPersistedAuthState = {
-  // OAuth
-  tokens?: { access_token: string; refresh_token?: string; expires_in?: number; scope?: string; token_type?: string };
-  clientInformation?: { client_id: string; client_secret?: string; [k: string]: unknown };
+type MCPPersistedAuthState = {
+  tokens?: OAuthTokens;
+  clientInformation?: OAuthClientInformationFull;
   codeVerifier?: string;
-  // Bearer
-  token?: string;
+  token?: string;   // bearer
 };
 
-export const MCPLocalStorage: (opts?: {
-  keyPrefix?: string;                          // default "aui-mcp"
-  storage?: Storage;                           // default globalThis.localStorage
-}) => ResourceElement<{ getState: () => { isHydrated: boolean } } & MCPStorage>;
-
-export const MCPMemoryStorage: () => ResourceElement<{ getState: () => { isHydrated: boolean } } & MCPStorage>;
-
-export const MCPCustomStorage: (impl: MCPStorage) => ResourceElement<{ getState: () => { isHydrated: boolean } } & MCPStorage>;
+McpLocalStorage(opts?: { keyPrefix?: string; storage?: Storage }): ResourceElement<MCPStorage>;
+McpMemoryStorage(): ResourceElement<MCPStorage>;
+McpCustomStorage(impl: MCPStorage): ResourceElement<MCPStorage>;
 ```
 
-The localStorage default is fine for prototyping; production apps with security requirements should pass `MCPCustomStorage` backed by a server endpoint. This is documented, not papered over.
+`McpLocalStorage` defaults to `globalThis.localStorage` under the `aui-mcp:` prefix. Tokens are plain text — production apps should use `McpCustomStorage` against a server endpoint.
 
----
-
-## 3. Provider
+## 3. Mounting
 
 ```tsx
-export type MCPProviderProps = {
-  connectors?: MCPConnector[];
-  storage?: ResourceElement<MCPStorage & { getState: () => { isHydrated: boolean } }>;
-  /** If false, addCustomServer rejects and McpManagerPrimitive.AddCustomTrigger is data-disabled. Default true. */
-  canAddCustom?: boolean;
-  /** Where the OAuth server redirects back. Used to construct the redirect_uri. Default: window.location.origin + "/mcp/callback". */
-  oauthRedirectUri?: string;
-  /** Connect on mount if a valid token / DCR registration exists. Default true. */
-  autoConnect?: boolean;
-  children: React.ReactNode;
-};
-
-export const MCPProvider: React.FC<MCPProviderProps>;
-
-export const MCPServerByIdProvider: React.FC<{ id: string; children: React.ReactNode }>;
+// One line — no provider component.
+function App() {
+  const aui = useAui({
+    mcp: McpManagerResource({
+      connectors: [
+        defineConnector({
+          id: "linear",
+          name: "Linear",
+          url: "https://mcp.linear.app",
+          auth: { type: "oauth", scopes: ["read"] },
+        }),
+      ],
+      // optional:
+      // storage: McpCustomStorage({ ... }),
+      // autoConnect: false,
+      // oauthRedirectUri: "https://app.example.com/mcp/callback",
+    }),
+  });
+  return <AuiProvider value={aui}><Page /></AuiProvider>;
+}
 ```
 
-`MCPProvider` mounts `MCPManagerResource` and re-exposes via `AuiProvider`. Composes safely under an outer `AuiProvider` (adds only the `mcp` scope).
+Defaults baked in:
 
----
+- `storage` → `McpLocalStorage()`
+- `oauthRedirectUri` → `${window.location.origin}/mcp/callback`
+- `autoConnect` → `true`
 
 ## 4. Auth
 
 ```ts
-export type MCPAuthConfig =
+type MCPAuthConfig =
   | { type: "none" }
-  | { type: "bearer"; token?: string }    // if absent, user is prompted in the connect flow
+  | { type: "bearer"; token?: string }
   | {
       type: "oauth";
       scopes?: string[];
-      /** Override OAuth metadata discovery. */
       authorizationEndpoint?: string;
       tokenEndpoint?: string;
       registrationEndpoint?: string;
-      /** Static client (skip DCR). */
       clientId?: string;
       clientSecret?: string;
     };
 ```
 
-### 4.1 OAuth implementation
+### OAuth (PKCE + DCR)
 
-`createOAuthProvider(serverId, config, storage, redirectUri)` returns an `OAuthClientProvider` (from `@modelcontextprotocol/sdk/client/auth.js`). The SDK's `StreamableHTTPClientTransport` handles discovery, DCR, PKCE, and code exchange; this provider only implements load/save against `MCPStorage`.
+The OAuth strategy implements the MCP SDK's `OAuthClientProvider`. The SDK handles discovery, DCR, PKCE, token exchange, and refresh; this provider only mediates `MCPStorage` reads/writes and the redirect step.
+
+The server id is embedded in the OAuth `state` parameter so a single `/mcp/callback` route routes back to the right server without app-level wiring.
 
 Flow:
-1. `server.connect()` builds the transport with the provider and calls `client.connect(transport)`.
-2. If the SDK needs auth, our `redirectToAuthorization(url)` **does not navigate** — it stores `authorizationUrl` on the server state and transitions to `authRequired`. The UI renders `<McpServerPrimitive.OAuthLink>` (anchor) or the app opens a popup.
-3. The user authorizes and is redirected to `oauthRedirectUri`. The app renders `<McpOAuthCallback>` there, which calls `server.completeAuth(window.location.href)`.
-4. `completeAuth` invokes `transport.finishAuth(code)` (MCP SDK API), retries the connection.
-5. On 401 mid-session, the SDK calls our `tokens()`; if the access token is expired, the SDK refreshes via the token endpoint and saves through `saveTokens()`. A refresh failure transitions to `authRequired`.
 
-### 4.2 Bearer
-
-If `auth.type === "bearer"` and `token` is present, transport is constructed with `requestInit: { headers: { Authorization: `Bearer ${token}` } }`. If `token` is absent on a custom record, the user is prompted via the add form (the form's auth fields include a token input for bearer).
-
-### 4.3 None
-
-No headers added.
-
----
+1. `aui.mcp().server({ id }).connect()` → SDK starts auth.
+2. `redirectToAuthorization` stores `authorizationUrl` on server state, transitions to `authRequired`. **The package does not auto-navigate** — render `<McpServerPrimitive.OAuthLink>` (an anchor) or open a popup.
+3. User returns to `oauthRedirectUri`. Mount `<McpOAuthCallback />` there.
+4. Callback reads `?state=&code=`, derives the server id, calls `server.completeAuth(window.location.href)`.
+5. Server transitions to `connecting → connected`. Refresh tokens are rotated automatically; a failed refresh moves to `authRequired`.
 
 ## 5. Primitives
 
-All follow the `SpanPrimitive` pattern: `forwardRef`, Radix `Primitive.<tag>`, namespaced `Element`/`Props`, data-attribute rendering. Imported as:
+Same conventions as `SpanPrimitive`: `forwardRef`, Radix `Primitive.<tag>`, namespaced `Element`/`Props`, `data-*` rendering.
 
 ```tsx
-import {
-  McpManagerPrimitive,
-  McpServerPrimitive,
-  McpAddFormPrimitive,
-} from "@assistant-ui/react-mcp";
-```
+import { McpManagerPrimitive, McpServerPrimitive, McpAddFormPrimitive } from "@assistant-ui/react-mcp";
 
-### 5.1 `McpManagerPrimitive.*`
-
-```tsx
-<McpManagerPrimitive.Root>                         {/* data-mcp-hydrated, data-can-add-custom */}
-  <McpManagerPrimitive.Connectors>                 {/* iterates connectors; provides MCPServerByIdProvider per item */}
-    {/* children rendered once per connector */}
+<McpManagerPrimitive.Root>
+  <McpManagerPrimitive.Connectors>
+    <McpServerPrimitive.Root>
+      <McpServerPrimitive.Icon />
+      <McpServerPrimitive.Name />
+      <McpServerPrimitive.Status />
+      <McpServerPrimitive.ConnectButton />
+      <McpServerPrimitive.DisconnectButton />
+      <McpServerPrimitive.OAuthLink />
+      <McpServerPrimitive.Error />
+    </McpServerPrimitive.Root>
   </McpManagerPrimitive.Connectors>
   <McpManagerPrimitive.CustomServers>
-    {/* children rendered once per custom server */}
+    {/* same shape; RemoveButton is visible here */}
   </McpManagerPrimitive.CustomServers>
-  <McpManagerPrimitive.AddCustomTrigger />         {/* button; data-disabled when canAddCustom=false */}
+  <McpManagerPrimitive.AddCustomTrigger />
 </McpManagerPrimitive.Root>
 ```
 
-`Connectors` / `CustomServers` accept children directly (RenderChildrenWithAccessor pattern from store) — each child render is wrapped in `MCPServerByIdProvider` so nested `<McpServerPrimitive.*>` works.
+`Connectors` / `CustomServers` wrap each iteration in `McpServerByIdProvider`. Each interactive primitive renders only when the relevant state matches (`ConnectButton` only when `state ∈ {disconnected, error, authRequired}`, etc.).
 
-### 5.2 `McpServerPrimitive.*`
-
-```tsx
-<McpServerPrimitive.Root>                          {/* data-server-id, data-kind, data-connection-state */}
-  <McpServerPrimitive.Icon />
-  <McpServerPrimitive.Name />
-  <McpServerPrimitive.Status />                    {/* data-state="<connectionState>" */}
-  <McpServerPrimitive.Error />                     {/* visible only when lastError !== null */}
-
-  <McpServerPrimitive.ConnectButton />             {/* visible when state ∈ {disconnected, error, authRequired} */}
-  <McpServerPrimitive.DisconnectButton />          {/* visible when state ∈ {connected, connecting, authPending} */}
-  <McpServerPrimitive.RemoveButton />              {/* visible only when kind === "custom" */}
-
-  <McpServerPrimitive.OAuthLink />                 {/* anchor to authorizationUrl, visible when authRequired */}
-
-  <McpServerPrimitive.Tools>                       {/* iterates tools */}
-    <McpServerPrimitive.ToolName />                {/* used inside Tools children */}
-  </McpServerPrimitive.Tools>
-</McpServerPrimitive.Root>
-```
-
-No `Description`, no `Resources`, no `ToolToggle` in v1.
-
-### 5.3 `McpAddFormPrimitive.*`
+The add form owns its own draft state and submits via `aui.mcp().addCustomServer(...)`:
 
 ```tsx
-<McpAddFormPrimitive.Root onSubmitted={(id) => ...}>
+<McpAddFormPrimitive.Root onSubmitted={(id) => closeDialog()}>
   <McpAddFormPrimitive.NameField />
   <McpAddFormPrimitive.UrlField />
-  <McpAddFormPrimitive.AuthSelect />               {/* none | bearer | oauth */}
-  <McpAddFormPrimitive.AuthFields />               {/* conditionally renders bearer token input */}
+  <McpAddFormPrimitive.AuthSelect />
+  <McpAddFormPrimitive.AuthFields />
   <McpAddFormPrimitive.Error />
   <McpAddFormPrimitive.Submit />
   <McpAddFormPrimitive.Cancel />
 </McpAddFormPrimitive.Root>
 ```
 
-`Root` owns local form draft state. Submit calls `mcp.addCustomServer(...)` and calls `onSubmitted(id)`. Apps wrap this in their own dialog/sheet.
-
----
-
 ## 6. Lifecycle
 
-`MCPManagerResource`:
-
 ```
-mount
-  → mount storage resource
-  → wait for storage isHydrated
-  → loadCustomServers()
-  → for each (connector | custom):
-       create MCPServerResource (state: disconnected)
-       if autoConnect && hasUsableAuth: server.connect()
+mount McpManagerResource
+  → mount storage; await loadCustomServers()
+  → for each (connector | custom): mount McpServerResource (disconnected)
+  → if autoConnect && usable auth: server.connect()
+  → on connect: state = connecting → connected; listTools()
+  → toolkit memo recomputes; modelContext.register(toolkit) (re-registers on change)
 ```
 
-`MCPServerResource.connect()`:
+`McpServerResource.connect()`:
 
-```
-state = "connecting"
-authProvider = createAuthForRecord(record, storage, redirectUri)
-transport = new StreamableHTTPClientTransport(url, { authProvider })
-client = new Client({ name: "assistant-ui-mcp", version })
-try {
-  await client.connect(transport)        // throws UnauthorizedError on first OAuth
-  tools = await client.listTools()
-  state = "connected"
-} catch (UnauthorizedError) {
-  // authorizationUrl already set by our redirectToAuthorization
-  state = "authRequired"
-} catch (other) {
-  lastError = { message }
-  state = "error"
-}
-```
+1. `state = "connecting"`.
+2. Build transport with the appropriate auth provider.
+3. `client.connect(transport)` — on `UnauthorizedError` set `authorizationUrl` and transition to `"authRequired"`; on other errors set `lastError` and transition to `"error"`.
+4. On success: `listTools()`, transition to `"connected"`.
 
-`completeAuth(url)`:
+`completeAuth(url)`: parse `code`, call `transport.finishAuth(code)`, retry `client.connect()`.
 
-```
-state = "authPending"
-code = new URL(url).searchParams.get("code")
-await transport.finishAuth(code)         // SDK exchanges code, saves tokens via our provider
-await client.connect(transport)
-tools = await client.listTools()
-state = "connected"
+## 7. OAuth callback
+
+```tsx
+useMcpOAuthCallback(opts?): { status; serverId; error };
+
+<McpOAuthCallback
+  url?
+  onComplete?: (serverId: string) => void
+  onError?: (err: Error) => void
+>
+  {(result) => /* optional render */}
+</McpOAuthCallback>;
 ```
 
----
+Reads `window.location` (override with `url` prop), extracts `state`/`code`, resolves the server, runs `completeAuth`. Pure client-side — mount under `"use client"`.
 
-## 7. Hooks
+## 8. Tool integration
+
+Connected tools auto-register as **frontend tools** in `modelContext`. With names prefixed `serverId__toolName` (collisions across servers). When a chat runtime is mounted (anywhere in the tree), the model sees them and can call them — no manual wiring.
+
+For manual invocation outside a chat, use the standard tap pattern:
 
 ```ts
-/** Imperative accessor. Equivalent to useAui().mcp(). */
-export function useMcpManager(): MCPManagerMethods;
-
-/** Aggregates tools across connected servers; returns a runtime-agnostic shape. */
-export function useMcpTools(opts?: {
-  filter?: (server: MCPServerState) => boolean;
-}): { tools: Record<string, MCPRuntimeTool>; byServer: Record<string, MCPRuntimeTool[]> };
-
-export type MCPRuntimeTool = {
-  serverId: string;
-  name: string;
-  description?: string;
-  parameters: unknown;
-  execute: (args: unknown) => Promise<unknown>;
-};
-
-/** Reads window.location, resolves the target server from state param, calls completeAuth. */
-export function useMcpOAuthCallback(opts?: {
-  url?: string;
-  onComplete?: (serverId: string) => void;
-  onError?: (err: Error) => void;
-}): { status: "idle" | "running" | "done" | "error"; serverId: string | null; error: Error | null };
-
-export const McpOAuthCallback: React.FC<{
-  url?: string;
-  onComplete?: (serverId: string) => void;
-  onError?: (err: Error) => void;
-  children?: (status: ReturnType<typeof useMcpOAuthCallback>) => React.ReactNode;
-}>;
+const aui = useAui();
+// inside an event handler:
+const out = await aui.mcp().server({ id: "linear" }).callTool("search", { q: "..." });
 ```
-
-State subscription via existing `useAuiState`. Tool name collision is resolved with `serverId__toolName` prefixing in `useMcpTools` (v1 default; not configurable).
-
----
-
-## 8. Runtime integration
-
-`react-mcp` does not auto-wire tools into any runtime. The app reads `useMcpTools().tools` and feeds it into its chat runtime — see §11. A small adapter `mcpRuntimeToolsToAiSdkTools(tools)` is exported (zero runtime dependency on `ai`).
-
----
 
 ## 9. Errors
 
-```ts
-export class MCPError extends Error { code: string }
-export class MCPAuthError extends MCPError { serverId: string }
-```
-
-All async methods reject with one of these. `<McpServerPrimitive.Error>` renders `lastError.message`.
-
----
+Errors surface as rejected promises on the manager/server methods. Tool failures populate `lastError` on the server state and transition `connectionState` to `"error"`. The `McpServerPrimitive.Error` primitive renders `lastError.message`.
 
 ## 10. SSR
 
-- `MCPLocalStorage` returns `isHydrated: false` during SSR and flips on mount.
-- `McpOAuthCallback` reads `window.location` — must be client-only.
-
----
+- `McpLocalStorage` no-ops on the server; `isHydrated` flips on mount.
+- `McpOAuthCallback` requires the browser — must render under `"use client"`.
 
 ## 11. End-to-end example
 
 ```tsx
 // app/providers.tsx
-import { MCPProvider, defineConnector } from "@assistant-ui/react-mcp";
+"use client";
+import { AuiProvider, useAui } from "@assistant-ui/store";
+import { McpManagerResource, defineConnector } from "@assistant-ui/react-mcp";
 
 const connectors = [
   defineConnector({
@@ -500,23 +361,19 @@ const connectors = [
     name: "Linear",
     url: "https://mcp.linear.app",
     auth: { type: "oauth", scopes: ["read"] },
-    icon: "/icons/linear.svg",
   }),
 ];
 
-export function Providers({ children }) {
-  return (
-    <MCPProvider connectors={connectors} oauthRedirectUri="http://localhost:3000/mcp/callback">
-      {children}
-    </MCPProvider>
-  );
+export function Providers({ children }: { children: React.ReactNode }) {
+  const aui = useAui({ mcp: McpManagerResource({ connectors }) });
+  return <AuiProvider value={aui}>{children}</AuiProvider>;
 }
 ```
 
 ```tsx
-// app/mcp/page.tsx
+// app/mcp/page.tsx — connector list with built-in primitives
 "use client";
-import { McpManagerPrimitive, McpServerPrimitive, McpAddFormPrimitive } from "@assistant-ui/react-mcp";
+import { McpManagerPrimitive, McpServerPrimitive } from "@assistant-ui/react-mcp";
 
 export default function McpPage() {
   return (
@@ -524,38 +381,14 @@ export default function McpPage() {
       <h2>Connectors</h2>
       <McpManagerPrimitive.Connectors>
         <McpServerPrimitive.Root>
-          <McpServerPrimitive.Icon />
           <McpServerPrimitive.Name />
           <McpServerPrimitive.Status />
           <McpServerPrimitive.ConnectButton>Connect</McpServerPrimitive.ConnectButton>
+          <McpServerPrimitive.OAuthLink>Authorize ↗</McpServerPrimitive.OAuthLink>
           <McpServerPrimitive.DisconnectButton>Disconnect</McpServerPrimitive.DisconnectButton>
-          <McpServerPrimitive.OAuthLink>Authorize</McpServerPrimitive.OAuthLink>
           <McpServerPrimitive.Error />
         </McpServerPrimitive.Root>
       </McpManagerPrimitive.Connectors>
-
-      <h2>Custom servers</h2>
-      <McpManagerPrimitive.CustomServers>
-        <McpServerPrimitive.Root>
-          <McpServerPrimitive.Name />
-          <McpServerPrimitive.Status />
-          <McpServerPrimitive.ConnectButton>Connect</McpServerPrimitive.ConnectButton>
-          <McpServerPrimitive.DisconnectButton />
-          <McpServerPrimitive.RemoveButton>Remove</McpServerPrimitive.RemoveButton>
-        </McpServerPrimitive.Root>
-      </McpManagerPrimitive.CustomServers>
-
-      <McpManagerPrimitive.AddCustomTrigger>Add server</McpManagerPrimitive.AddCustomTrigger>
-      {/* In a dialog elsewhere: */}
-      <McpAddFormPrimitive.Root onSubmitted={() => /* close dialog */ undefined}>
-        <McpAddFormPrimitive.NameField />
-        <McpAddFormPrimitive.UrlField />
-        <McpAddFormPrimitive.AuthSelect />
-        <McpAddFormPrimitive.AuthFields />
-        <McpAddFormPrimitive.Error />
-        <McpAddFormPrimitive.Submit>Add</McpAddFormPrimitive.Submit>
-        <McpAddFormPrimitive.Cancel>Cancel</McpAddFormPrimitive.Cancel>
-      </McpAddFormPrimitive.Root>
     </McpManagerPrimitive.Root>
   );
 }
@@ -574,19 +407,16 @@ export default function Callback() {
 ```
 
 ```tsx
-// app/chat/page.tsx
+// app/chat/page.tsx — chat runtime sees MCP tools through modelContext
+// (no useMcpTools / no adapter call — the manager registers them itself)
 "use client";
-import { useMcpTools, mcpRuntimeToolsToAiSdkTools } from "@assistant-ui/react-mcp";
 import { useChatRuntime } from "@assistant-ui/react-ai-sdk";
 
 export function Chat() {
-  const { tools } = useMcpTools();
-  const runtime = useChatRuntime({ api: "/api/chat", tools: mcpRuntimeToolsToAiSdkTools(tools) });
+  const runtime = useChatRuntime({ api: "/api/chat" });
   /* … */
 }
 ```
-
----
 
 ## 12. Deferred / non-goals
 
@@ -594,6 +424,7 @@ export function Chat() {
 - Auto-reconnect (manual reconnect only)
 - Tool enable/disable persistence
 - Per-tool consent UI
-- API-key / custom-headers / custom-strategy auth — bearer + headers gets folded in later if asked
+- API-key / custom-headers / custom-strategy auth
 - Default styling (apps theme via `data-*`; shadcn wrappers belong in `@assistant-ui/ui`)
-- Storage encryption out of the box (escape hatch is `MCPCustomStorage` against an app-controlled backend)
+- Storage encryption out of the box (escape hatch is `McpCustomStorage` against an app-controlled backend)
+- Automatic `MCPAppRenderer` wiring — apps mount `Tools({ mcpApp: MCPAppRenderer({ ... }) })` themselves when they want widget rendering

@@ -62,7 +62,6 @@ export type MCPManagerState = {
   connectors: MCPServerState[];
   customServers: MCPServerState[];
   isHydrated: boolean;
-  canAddCustom: boolean;
 };
 
 export type MCPServerMethods = {

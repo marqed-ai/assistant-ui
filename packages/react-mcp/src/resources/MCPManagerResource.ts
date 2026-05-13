@@ -8,9 +8,16 @@ import {
   tapRef,
   withKey,
 } from "@assistant-ui/tap";
-import { tapClientLookup, type ClientOutput } from "@assistant-ui/store";
-import { MCPServerResource } from "./MCPServerResource";
-import { MCPLocalStorage } from "./storage/MCPLocalStorage";
+import {
+  tapClientLookup,
+  tapAssistantClientRef,
+  attachTransformScopes,
+  type ClientOutput,
+} from "@assistant-ui/store";
+import { ModelContext } from "@assistant-ui/core/store";
+import type { Tool } from "assistant-stream";
+import { McpServerResource } from "./McpServerResource";
+import { McpLocalStorage } from "./storage/McpLocalStorage";
 import type { MCPStorageElement } from "./storage/types";
 import type {
   MCPAuthConfig,
@@ -19,17 +26,27 @@ import type {
   MCPManagerState,
 } from "../mcp-scope";
 
-export type MCPManagerResourceProps = {
-  connectors: MCPConnector[];
+export type McpManagerResourceProps = {
+  connectors?: MCPConnector[] | undefined;
   storage?: MCPStorageElement | undefined;
-  redirectUri: string;
-  autoConnect: boolean;
-  canAddCustom: boolean;
+  /** OAuth redirect target. Defaults to `${origin}/mcp/callback`. */
+  oauthRedirectUri?: string | undefined;
+  /** Connect on mount when usable auth exists. Default true. */
+  autoConnect?: boolean | undefined;
 };
 
-export const MCPManagerResource = resource(
-  (props: MCPManagerResourceProps): ClientOutput<"mcp"> => {
-    const storageElement = props.storage ?? MCPLocalStorage();
+function defaultRedirectUri(): string {
+  if (typeof window === "undefined") return "";
+  return `${window.location.origin}/mcp/callback`;
+}
+
+export const McpManagerResource = resource(
+  (props: McpManagerResourceProps = {}): ClientOutput<"mcp"> => {
+    const connectors = props.connectors ?? [];
+    const autoConnect = props.autoConnect ?? true;
+    const redirectUri = props.oauthRedirectUri ?? defaultRedirectUri();
+
+    const storageElement = props.storage ?? McpLocalStorage();
     const storage = tapResource(storageElement);
 
     const [customServers, setCustomServers] = tapState<MCPCustomServerRecord[]>(
@@ -37,7 +54,6 @@ export const MCPManagerResource = resource(
     );
     const [isHydrated, setIsHydrated] = tapState(false);
 
-    // The tap effect ref guards against an initial save before hydration completes.
     const hydratedRef = tapRef(false);
 
     const hydrate = tapEffectEvent(async (signal: { cancelled: boolean }) => {
@@ -68,7 +84,6 @@ export const MCPManagerResource = resource(
       },
     );
 
-    // Persist custom server list when it changes (after hydration).
     tapEffect(() => {
       void persistCustomServers(customServers);
     }, [customServers]);
@@ -78,10 +93,10 @@ export const MCPManagerResource = resource(
     });
 
     const serverElements = tapMemo(() => {
-      const connectorElements = props.connectors.map((c) =>
+      const connectorElements = connectors.map((c) =>
         withKey(
           c.id,
-          MCPServerResource({
+          McpServerResource({
             id: c.id,
             kind: "connector",
             name: c.name,
@@ -89,8 +104,8 @@ export const MCPManagerResource = resource(
             icon: c.icon,
             auth: c.auth,
             storage,
-            redirectUri: props.redirectUri,
-            autoConnect: props.autoConnect,
+            redirectUri,
+            autoConnect,
             onRemove: async () => {
               // connectors cannot be removed
             },
@@ -100,15 +115,15 @@ export const MCPManagerResource = resource(
       const customElements = customServers.map((s) =>
         withKey(
           s.id,
-          MCPServerResource({
+          McpServerResource({
             id: s.id,
             kind: "custom",
             name: s.name,
             url: s.url,
             auth: s.auth,
             storage,
-            redirectUri: props.redirectUri,
-            autoConnect: props.autoConnect,
+            redirectUri,
+            autoConnect,
             onRemove: async () => {
               await removeServerById(s.id);
             },
@@ -116,13 +131,7 @@ export const MCPManagerResource = resource(
         ),
       );
       return [...connectorElements, ...customElements];
-    }, [
-      props.connectors,
-      customServers,
-      storage,
-      props.redirectUri,
-      props.autoConnect,
-    ]);
+    }, [connectors, customServers, storage, redirectUri, autoConnect]);
 
     const lookup = tapClientLookup(() => serverElements, [serverElements]);
 
@@ -133,17 +142,49 @@ export const MCPManagerResource = resource(
         connectors: all.filter((s) => s.kind === "connector"),
         customServers: all.filter((s) => s.kind === "custom"),
         isHydrated,
-        canAddCustom: props.canAddCustom,
       };
-    }, [lookup.state, isHydrated, props.canAddCustom]);
+    }, [lookup.state, isHydrated]);
+
+    // ─── Auto-register MCP tools as frontend tools in modelContext ─────
+    // Build the toolkit from connected servers; re-register when the visible
+    // tool surface changes. Tool names are prefixed with the server id to
+    // avoid collisions across connected servers.
+    const toolkit = tapMemo<Record<string, Tool<any, any>>>(() => {
+      const out: Record<string, Tool<any, any>> = {};
+      for (const server of lookup.state) {
+        if (server.connectionState !== "connected") continue;
+        for (const tool of server.tools) {
+          const fullName = `${server.id}__${tool.name}`;
+          out[fullName] = {
+            type: "frontend",
+            ...(tool.description !== undefined
+              ? { description: tool.description }
+              : {}),
+            parameters: tool.inputSchema as never,
+            execute: async (args) =>
+              await lookup
+                .get({ key: server.id })
+                .callTool(tool.name, args as unknown),
+          };
+        }
+      }
+      return out;
+    }, [lookup]);
+
+    const clientRef = tapAssistantClientRef();
+
+    tapEffect(() => {
+      const client = clientRef.current;
+      if (!client) return;
+      return client.modelContext().register({
+        getModelContext: () => ({ tools: toolkit }),
+      });
+    }, [toolkit, clientRef]);
 
     return {
       getState: () => state,
       server: ({ id }) => lookup.get({ key: id }),
       addCustomServer: async ({ name, url, auth }) => {
-        if (!props.canAddCustom) {
-          throw new Error("Adding custom MCP servers is disabled");
-        }
         const record: MCPCustomServerRecord = {
           id:
             typeof crypto !== "undefined" && "randomUUID" in crypto
@@ -158,10 +199,18 @@ export const MCPManagerResource = resource(
         return record.id;
       },
       removeServer: async (id) => {
-        // For connectors we just clear auth state; the entry remains.
         await storage.clearAuthState(id);
         setCustomServers((prev) => prev.filter((s) => s.id !== id));
       },
     };
   },
 );
+
+// Ensure modelContext exists as a sibling when the manager mounts. If an
+// ancestor (e.g. a chat runtime) already provides modelContext, this is a
+// no-op; otherwise it's auto-mounted alongside `mcp`.
+attachTransformScopes(McpManagerResource, (scopes, parent) => {
+  if (!scopes.modelContext && parent.modelContext.source === null) {
+    scopes.modelContext = ModelContext();
+  }
+});

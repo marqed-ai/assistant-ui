@@ -1,6 +1,6 @@
 import { type FC, type ReactNode, memo, useMemo } from "react";
 import { useAuiState } from "@assistant-ui/store";
-import { MCPServerByIdProvider } from "../../context/MCPServerByIdProvider";
+import { McpServerByIdProvider } from "../../context/McpServerByIdProvider";
 
 export namespace McpManagerPrimitiveCustomServers {
   export type Props = {
@@ -18,9 +18,9 @@ export const McpManagerPrimitiveCustomServers: FC<McpManagerPrimitiveCustomServe
     return (
       <>
         {idList.map((id) => (
-          <MCPServerByIdProvider key={id} id={id}>
+          <McpServerByIdProvider key={id} id={id}>
             {children}
-          </MCPServerByIdProvider>
+          </McpServerByIdProvider>
         ))}
       </>
     );

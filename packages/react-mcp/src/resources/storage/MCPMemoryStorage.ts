@@ -3,7 +3,7 @@ import type { MCPCustomServerRecord } from "../../mcp-scope";
 import type { MCPPersistedAuthState } from "../../auth/types";
 import type { MCPStorage } from "./types";
 
-export const MCPMemoryStorage = resource((): MCPStorage => {
+export const McpMemoryStorage = resource((): MCPStorage => {
   let servers: MCPCustomServerRecord[] = [];
   const auth = new Map<string, MCPPersistedAuthState>();
   return {

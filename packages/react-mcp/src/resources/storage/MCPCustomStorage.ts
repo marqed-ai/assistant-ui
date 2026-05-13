@@ -1,6 +1,6 @@
 import { resource } from "@assistant-ui/tap";
 import type { MCPStorage } from "./types";
 
-export const MCPCustomStorage = resource(
+export const McpCustomStorage = resource(
   (impl: MCPStorage): MCPStorage => impl,
 );

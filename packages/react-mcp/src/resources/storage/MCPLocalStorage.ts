@@ -3,14 +3,14 @@ import type { MCPCustomServerRecord } from "../../mcp-scope";
 import type { MCPPersistedAuthState } from "../../auth/types";
 import type { MCPStorage } from "./types";
 
-export type MCPLocalStorageOptions = {
+export type McpLocalStorageOptions = {
   /** Namespace prefix for keys. Default "aui-mcp". */
   keyPrefix?: string;
   /** Override the underlying Storage. Defaults to globalThis.localStorage. */
   storage?: Storage;
 };
 
-function getStorage(opts: MCPLocalStorageOptions): Storage | null {
+function getStorage(opts: McpLocalStorageOptions): Storage | null {
   if (opts.storage) return opts.storage;
   if (typeof globalThis !== "undefined" && "localStorage" in globalThis) {
     try {
@@ -22,8 +22,8 @@ function getStorage(opts: MCPLocalStorageOptions): Storage | null {
   return null;
 }
 
-export const MCPLocalStorage = resource(
-  (opts: MCPLocalStorageOptions = {}): MCPStorage => {
+export const McpLocalStorage = resource(
+  (opts: McpLocalStorageOptions = {}): MCPStorage => {
     const prefix = opts.keyPrefix ?? "aui-mcp";
     const customServersKey = `${prefix}:custom-servers`;
     const authKey = (id: string) => `${prefix}:auth:${id}`;

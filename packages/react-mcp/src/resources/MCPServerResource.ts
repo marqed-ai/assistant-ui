@@ -25,7 +25,7 @@ import type {
   MCPToolInfo,
 } from "../mcp-scope";
 
-export type MCPServerResourceProps = {
+export type McpServerResourceProps = {
   id: string;
   kind: MCPServerKind;
   name: string;
@@ -38,8 +38,8 @@ export type MCPServerResourceProps = {
   onRemove: () => Promise<void>;
 };
 
-export const MCPServerResource = resource(
-  (props: MCPServerResourceProps): ClientOutput<"mcpServer"> => {
+export const McpServerResource = resource(
+  (props: McpServerResourceProps): ClientOutput<"mcpServer"> => {
     const [connectionState, setConnectionState] =
       tapState<MCPConnectionState>("disconnected");
     const [tools, setTools] = tapState<MCPToolInfo[]>([]);

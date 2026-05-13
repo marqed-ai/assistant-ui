@@ -3564,6 +3564,9 @@ importers:
 
   packages/react-mcp:
     dependencies:
+      '@assistant-ui/core':
+        specifier: workspace:*
+        version: link:../core
       '@assistant-ui/store':
         specifier: workspace:*
         version: link:../store
@@ -3576,6 +3579,9 @@ importers:
       '@radix-ui/react-primitive':
         specifier: ^2.1.4
         version: 2.1.4(@types/react-dom@19.2.3(@types/react@19.2.14))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+      assistant-stream:
+        specifier: workspace:*
+        version: link:../assistant-stream
     devDependencies:
       '@assistant-ui/x-buildutils':
         specifier: workspace:*

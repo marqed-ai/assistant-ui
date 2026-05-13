@@ -1,27 +1,44 @@
 // Scope augmentation must be imported for module declaration side-effect.
 import "./mcp-scope";
 
+// Resource — the entry point. Mount via:
+//   useAui({ mcp: McpManagerResource({ connectors }) })
+export {
+  McpManagerResource,
+  type McpManagerResourceProps,
+} from "./resources/McpManagerResource";
+
+// Internal — exported for advanced cases (custom manager / lookup wiring).
+export {
+  McpServerResource,
+  type McpServerResourceProps,
+} from "./resources/McpServerResource";
+
+// Connector helper
+export { defineConnector } from "./connector";
+
+// Storage resources
+export {
+  McpLocalStorage,
+  type McpLocalStorageOptions,
+} from "./resources/storage/McpLocalStorage";
+export { McpMemoryStorage } from "./resources/storage/McpMemoryStorage";
+export { McpCustomStorage } from "./resources/storage/McpCustomStorage";
+export type {
+  MCPStorage,
+  MCPStorageElement,
+} from "./resources/storage/types";
+
 // Primitives (namespaced)
 export * as McpManagerPrimitive from "./primitives/manager";
 export * as McpServerPrimitive from "./primitives/server";
 export * as McpAddFormPrimitive from "./primitives/addForm";
 
-// Context providers
-export { MCPProvider, type MCPProviderProps } from "./context/MCPProvider";
-export { MCPServerByIdProvider } from "./context/MCPServerByIdProvider";
+// Per-server scope provider (used by the iteration primitives, also useful
+// when rendering server UI outside the iteration primitives).
+export { McpServerByIdProvider } from "./context/McpServerByIdProvider";
 
-// Connector helper
-export { defineConnector } from "./connector";
-
-// Hooks
-export { useMcpManager } from "./hooks/useMcpManager";
-export {
-  useMcpTools,
-  mcpRuntimeToolsToAiSdkTools,
-  type UseMcpToolsOptions,
-  type UseMcpToolsResult,
-  type MCPRuntimeTool,
-} from "./hooks/useMcpTools";
+// OAuth callback
 export {
   useMcpOAuthCallback,
   McpOAuthCallback,
@@ -29,29 +46,7 @@ export {
   type UseMcpOAuthCallbackResult,
 } from "./hooks/useMcpOAuthCallback";
 
-// Resources (advanced)
-export {
-  MCPManagerResource,
-  type MCPManagerResourceProps,
-} from "./resources/MCPManagerResource";
-export {
-  MCPServerResource,
-  type MCPServerResourceProps,
-} from "./resources/MCPServerResource";
-
-// Storage resources
-export {
-  MCPLocalStorage,
-  type MCPLocalStorageOptions,
-} from "./resources/storage/MCPLocalStorage";
-export { MCPMemoryStorage } from "./resources/storage/MCPMemoryStorage";
-export { MCPCustomStorage } from "./resources/storage/MCPCustomStorage";
-export type {
-  MCPStorage,
-  MCPStorageElement,
-} from "./resources/storage/types";
-
-// Auth helpers
+// Auth state shape
 export type { MCPPersistedAuthState } from "./auth/types";
 
 // Public types
