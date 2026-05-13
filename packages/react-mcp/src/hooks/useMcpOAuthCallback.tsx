@@ -1,4 +1,4 @@
-import { type FC, type ReactNode, useEffect, useState } from "react";
+import { type FC, type ReactNode, useEffect, useRef, useState } from "react";
 import { useAui } from "@assistant-ui/store";
 import { decodeServerIdFromState } from "../auth/createOAuthProvider";
 
@@ -24,14 +24,20 @@ export function useMcpOAuthCallback(
     serverId: null,
     error: null,
   });
+  // Guard against React 18 Strict Mode's mount-unmount-remount: the effect
+  // body must not run completeAuth twice for the same URL, otherwise the
+  // single-use OAuth code is double-redeemed and the second attempt 4xxs.
+  const startedRef = useRef<string | null>(null);
+  const optsRef = useRef(opts);
+  optsRef.current = opts;
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: re-running on callback identity changes would double-redeem the OAuth code
   useEffect(() => {
     const url =
       opts.url ?? (typeof window !== "undefined" ? window.location.href : null);
     if (!url) return;
+    if (startedRef.current === url) return;
+    startedRef.current = url;
 
-    let cancelled = false;
     (async () => {
       try {
         const parsed = new URL(url);
@@ -47,22 +53,16 @@ export function useMcpOAuthCallback(
         if (!serverId) {
           throw new Error("callback state does not match an MCP server");
         }
-        if (cancelled) return;
         setResult({ status: "running", serverId, error: null });
         await aui.mcp().server({ id: serverId }).completeAuth(url);
-        if (cancelled) return;
         setResult({ status: "done", serverId, error: null });
-        opts.onComplete?.(serverId);
+        optsRef.current.onComplete?.(serverId);
       } catch (err) {
-        if (cancelled) return;
         const e = err instanceof Error ? err : new Error(String(err));
         setResult((prev) => ({ ...prev, status: "error", error: e }));
-        opts.onError?.(e);
+        optsRef.current.onError?.(e);
       }
     })();
-    return () => {
-      cancelled = true;
-    };
   }, [aui, opts.url]);
 
   return result;

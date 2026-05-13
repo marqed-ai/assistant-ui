@@ -22,8 +22,8 @@ export const McpServerPrimitiveConnectButton = forwardRef<
   if (!CONNECTABLE.has(state)) return null;
   return (
     <Primitive.button
-      type="button"
       {...props}
+      type="button"
       ref={ref}
       data-state-hint={state === "authRequired" ? "auth-required" : undefined}
       onClick={(e) => {

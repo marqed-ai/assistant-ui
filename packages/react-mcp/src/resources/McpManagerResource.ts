@@ -41,7 +41,7 @@ function defaultRedirectUri(): string {
 }
 
 export const McpManagerResource = resource(
-  (props: McpManagerResourceProps = {}): ClientOutput<"mcp"> => {
+  (props: McpManagerResourceProps): ClientOutput<"mcp"> => {
     const connectors = props.connectors ?? [];
     const autoConnect = props.autoConnect ?? true;
     const redirectUri = props.oauthRedirectUri ?? defaultRedirectUri();
@@ -88,10 +88,6 @@ export const McpManagerResource = resource(
       void persistCustomServers(customServers);
     }, [customServers]);
 
-    const removeServerById = tapEffectEvent(async (id: string) => {
-      setCustomServers((prev) => prev.filter((s) => s.id !== id));
-    });
-
     const serverElements = tapMemo(() => {
       const connectorElements = connectors.map((c) =>
         withKey(
@@ -125,7 +121,7 @@ export const McpManagerResource = resource(
             redirectUri,
             autoConnect,
             onRemove: async () => {
-              await removeServerById(s.id);
+              setCustomServers((prev) => prev.filter((x) => x.id !== s.id));
             },
           }),
         ),
@@ -161,15 +157,15 @@ export const McpManagerResource = resource(
               ? { description: tool.description }
               : {}),
             parameters: tool.inputSchema as never,
-            execute: async (args) =>
-              await lookup
+            execute: (args) =>
+              lookup
                 .get({ key: server.id })
                 .callTool(tool.name, args as unknown),
           };
         }
       }
       return out;
-    }, [lookup]);
+    }, [lookup, lookup.state]);
 
     const clientRef = tapAssistantClientRef();
 
@@ -216,6 +212,14 @@ export const McpManagerResource = resource(
         return record.id;
       },
       removeServer: async (id) => {
+        // Disconnect the live transport before removing — otherwise the
+        // resource unmount cleanup closes it in the background, which can
+        // leave an HTTP request mid-flight with no listeners.
+        try {
+          await lookup.get({ key: id }).disconnect();
+        } catch {
+          // Already missing from the lookup (e.g. previously removed).
+        }
         await storage.clearAuthState(id);
         setCustomServers((prev) => prev.filter((s) => s.id !== id));
       },

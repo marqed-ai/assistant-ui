@@ -18,8 +18,8 @@ export const McpAddFormPrimitiveCancel = forwardRef<
   const { cancel } = useAddForm();
   return (
     <Primitive.button
-      type="button"
       {...props}
+      type="button"
       ref={ref}
       onClick={(e) => {
         props.onClick?.(e);

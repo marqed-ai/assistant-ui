@@ -3,6 +3,8 @@ import { RenderChildrenWithAccessor, useAuiState } from "@assistant-ui/store";
 import { McpCustomServerByIndexProvider } from "../../context/McpCustomServerByIndexProvider";
 import type { MCPServerState } from "../../mcp-scope";
 
+const SEP = "\x1f";
+
 export namespace McpManagerPrimitiveCustomServers {
   export type Props = {
     /**
@@ -17,12 +19,18 @@ export namespace McpManagerPrimitiveCustomServers {
 const McpManagerPrimitiveCustomServersInner: FC<{
   children: (value: { server: MCPServerState }) => ReactNode;
 }> = ({ children }) => {
-  const length = useAuiState((s) => s.mcp.customServers.length);
+  const idsJoined = useAuiState((s) =>
+    s.mcp.customServers.map((c) => c.id).join(SEP),
+  );
+  const ids = useMemo(
+    () => (idsJoined ? idsJoined.split(SEP) : []),
+    [idsJoined],
+  );
 
   return useMemo(() => {
-    if (length === 0) return null;
-    return Array.from({ length }, (_, index) => (
-      <McpCustomServerByIndexProvider key={index} index={index}>
+    if (ids.length === 0) return null;
+    return ids.map((id, index) => (
+      <McpCustomServerByIndexProvider key={id} index={index}>
         <RenderChildrenWithAccessor
           getItemState={(aui) => aui.mcp().customServer({ index }).getState()}
         >
@@ -36,7 +44,7 @@ const McpManagerPrimitiveCustomServersInner: FC<{
         </RenderChildrenWithAccessor>
       </McpCustomServerByIndexProvider>
     ));
-  }, [length, children]);
+  }, [ids, children]);
 };
 
 /**

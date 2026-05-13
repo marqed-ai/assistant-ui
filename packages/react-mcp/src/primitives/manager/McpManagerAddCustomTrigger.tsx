@@ -14,7 +14,7 @@ export const McpManagerPrimitiveAddCustomTrigger = forwardRef<
   McpManagerPrimitiveAddCustomTrigger.Element,
   McpManagerPrimitiveAddCustomTrigger.Props
 >((props, ref) => {
-  return <Primitive.button type="button" {...props} ref={ref} />;
+  return <Primitive.button {...props} type="button" ref={ref} />;
 });
 
 McpManagerPrimitiveAddCustomTrigger.displayName =

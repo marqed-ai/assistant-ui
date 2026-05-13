@@ -1,7 +1,8 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { MCPProvider, defineConnector } from "@assistant-ui/react-mcp";
+import { AuiProvider, useAui } from "@assistant-ui/store";
+import { McpManagerResource, defineConnector } from "@assistant-ui/react-mcp";
 
 const connectors = [
   defineConnector({
@@ -13,16 +14,6 @@ const connectors = [
 ];
 
 export function Providers({ children }: { children: ReactNode }) {
-  return (
-    <MCPProvider
-      connectors={connectors}
-      oauthRedirectUri={
-        typeof window !== "undefined"
-          ? `${window.location.origin}/mcp/callback`
-          : undefined
-      }
-    >
-      {children}
-    </MCPProvider>
-  );
+  const aui = useAui({ mcp: McpManagerResource({ connectors }) });
+  return <AuiProvider value={aui}>{children}</AuiProvider>;
 }

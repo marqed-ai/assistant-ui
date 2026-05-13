@@ -20,8 +20,8 @@ export const McpServerPrimitiveRemoveButton = forwardRef<
   if (kind !== "custom") return null;
   return (
     <Primitive.button
-      type="button"
       {...props}
+      type="button"
       ref={ref}
       onClick={(e) => {
         props.onClick?.(e);

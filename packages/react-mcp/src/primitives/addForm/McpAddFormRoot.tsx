@@ -10,8 +10,7 @@ import {
 import { Primitive } from "@radix-ui/react-primitive";
 import { useAui } from "@assistant-ui/store";
 import { AddFormContext, type AddFormState } from "./context";
-import type { MCPAuthConfig, MCPCustomServerRecord } from "../../mcp-scope";
-import type { MCPStorage } from "../../resources/storage/types";
+import type { MCPAuthConfig } from "../../mcp-scope";
 
 const INITIAL: AddFormState = {
   name: "",
@@ -23,6 +22,21 @@ const INITIAL: AddFormState = {
   error: null,
 };
 
+function validateUrl(raw: string): { url: string } | { error: string } {
+  const trimmed = raw.trim();
+  if (!trimmed) return { error: "URL is required" };
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return { error: "Invalid URL" };
+  }
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+    return { error: "URL must be http(s)" };
+  }
+  return { url: trimmed };
+}
+
 export namespace McpAddFormPrimitiveRoot {
   export type Element = ComponentRef<typeof Primitive.form>;
   export type Props = Omit<
@@ -31,24 +45,13 @@ export namespace McpAddFormPrimitiveRoot {
   > & {
     onSubmitted?: (id: string) => void;
     onCancel?: () => void;
-    /**
-     * Override how the bearer token is persisted. By default, this is best-effort:
-     * the manager stores the bearer auth config on the record, including the token.
-     * If you don't want plaintext tokens in localStorage, pass a custom impl
-     * that persists to a server endpoint.
-     */
-    persistBearerToken?: (
-      storage: MCPStorage,
-      record: MCPCustomServerRecord,
-      token: string,
-    ) => Promise<void>;
   };
 }
 
 export const McpAddFormPrimitiveRoot = forwardRef<
   McpAddFormPrimitiveRoot.Element,
   McpAddFormPrimitiveRoot.Props
->(({ onSubmitted, onCancel, persistBearerToken, ...props }, ref) => {
+>(({ onSubmitted, onCancel, ...props }, ref) => {
   const aui = useAui();
   const [state, setState] = useState<AddFormState>(INITIAL);
 
@@ -86,21 +89,16 @@ export const McpAddFormPrimitiveRoot = forwardRef<
       setState((p) => ({ ...p, error: "Name is required" }));
       return;
     }
-    if (!state.url.trim()) {
-      setState((p) => ({ ...p, error: "URL is required" }));
-      return;
-    }
-    try {
-      new URL(state.url);
-    } catch {
-      setState((p) => ({ ...p, error: "Invalid URL" }));
+    const urlResult = validateUrl(state.url);
+    if ("error" in urlResult) {
+      setState((p) => ({ ...p, error: urlResult.error }));
       return;
     }
     setState((p) => ({ ...p, submitting: true, error: null }));
     try {
       const id = await aui.mcp().addCustomServer({
         name: state.name.trim(),
-        url: state.url.trim(),
+        url: urlResult.url,
         auth: buildAuth(),
       });
       setState(INITIAL);
@@ -128,10 +126,6 @@ export const McpAddFormPrimitiveRoot = forwardRef<
     e.preventDefault();
     void submit();
   };
-
-  // `persistBearerToken` is currently unused; reserved for an explicit
-  // post-create token write step when a future bearer-out-of-band flow lands.
-  void persistBearerToken;
 
   return (
     <AddFormContext.Provider value={value}>

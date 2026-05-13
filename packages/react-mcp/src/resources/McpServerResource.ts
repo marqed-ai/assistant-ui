@@ -109,16 +109,43 @@ export const McpServerResource = resource(
       },
     );
 
+    const closeTransport = async () => {
+      const t = transportRef.current;
+      transportRef.current = null;
+      clientRef.current = null;
+      if (t) {
+        try {
+          await t.close();
+        } catch {
+          // ignore close errors
+        }
+      }
+    };
+
     const doConnect = tapEffectEvent(async () => {
+      // Close any prior transport/client so a re-connect doesn't leak.
+      await closeTransport();
       setConnectionState("connecting");
       setLastError(null);
       setAuthorizationUrl(null);
+      let transport: StreamableHTTPClientTransport | null = null;
       try {
-        const transport = await buildTransport();
-        transportRef.current = transport;
+        transport = await buildTransport();
+        // Don't assign to transportRef until connect succeeds — otherwise a
+        // failed `listTools()` leaves an orphaned transport that future
+        // doConnect / doDisconnect calls treat as live.
         await finalizeConnect(transport);
       } catch (err) {
+        if (transport) {
+          try {
+            await transport.close();
+          } catch {
+            // ignore
+          }
+        }
         if (err instanceof UnauthorizedError) {
+          // OAuth: keep the transport so completeAuth can call finishAuth on it.
+          transportRef.current = transport;
           setConnectionState("authRequired");
         } else {
           setLastError({
@@ -130,23 +157,15 @@ export const McpServerResource = resource(
     });
 
     const doDisconnect = tapEffectEvent(async () => {
-      const t = transportRef.current;
-      transportRef.current = null;
-      clientRef.current = null;
       setTools([]);
       setAuthorizationUrl(null);
       setConnectionState("disconnected");
-      if (t) {
-        try {
-          await t.close();
-        } catch {
-          // ignore close errors
-        }
-      }
+      await closeTransport();
     });
 
     const doCompleteAuth = tapEffectEvent(async (callbackUrl: string) => {
       setConnectionState("authPending");
+      setLastError(null);
       try {
         const url = new URL(callbackUrl);
         const code = url.searchParams.get("code");

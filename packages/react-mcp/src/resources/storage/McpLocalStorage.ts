@@ -10,7 +10,7 @@ export type McpLocalStorageOptions = {
   storage?: Storage;
 };
 
-function getStorage(opts: McpLocalStorageOptions): Storage | null {
+function resolveStorage(opts: McpLocalStorageOptions): Storage | null {
   if (opts.storage) return opts.storage;
   if (typeof globalThis !== "undefined" && "localStorage" in globalThis) {
     try {
@@ -27,12 +27,12 @@ export const McpLocalStorage = resource(
     const prefix = opts.keyPrefix ?? "aui-mcp";
     const customServersKey = `${prefix}:custom-servers`;
     const authKey = (id: string) => `${prefix}:auth:${id}`;
+    const storage = resolveStorage(opts);
 
     const read = <T>(key: string, fallback: T): T => {
-      const s = getStorage(opts);
-      if (!s) return fallback;
+      if (!storage) return fallback;
       try {
-        const raw = s.getItem(key);
+        const raw = storage.getItem(key);
         if (raw == null) return fallback;
         return JSON.parse(raw) as T;
       } catch {
@@ -41,20 +41,18 @@ export const McpLocalStorage = resource(
     };
 
     const write = (key: string, value: unknown): void => {
-      const s = getStorage(opts);
-      if (!s) return;
+      if (!storage) return;
       try {
-        s.setItem(key, JSON.stringify(value));
+        storage.setItem(key, JSON.stringify(value));
       } catch {
         // quota or serialization failure — silently drop
       }
     };
 
     const remove = (key: string): void => {
-      const s = getStorage(opts);
-      if (!s) return;
+      if (!storage) return;
       try {
-        s.removeItem(key);
+        storage.removeItem(key);
       } catch {
         // ignore
       }

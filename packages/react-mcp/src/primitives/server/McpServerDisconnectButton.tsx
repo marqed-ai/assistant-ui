@@ -22,8 +22,8 @@ export const McpServerPrimitiveDisconnectButton = forwardRef<
   if (!DISCONNECTABLE.has(state)) return null;
   return (
     <Primitive.button
-      type="button"
       {...props}
+      type="button"
       ref={ref}
       onClick={(e) => {
         props.onClick?.(e);

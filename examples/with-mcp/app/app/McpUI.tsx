@@ -1,12 +1,11 @@
 "use client";
 
 import { useId, useState } from "react";
+import { useAui, useAuiState } from "@assistant-ui/store";
 import {
   McpManagerPrimitive,
   McpServerPrimitive,
   McpAddFormPrimitive,
-  useMcpTools,
-  useMcpManager,
 } from "@assistant-ui/react-mcp";
 
 export function McpUI() {
@@ -20,14 +19,14 @@ export function McpUI() {
       <section>
         <h2>Connectors</h2>
         <McpManagerPrimitive.Connectors>
-          <ServerCard />
+          {() => <ServerCard />}
         </McpManagerPrimitive.Connectors>
       </section>
 
       <section>
         <h2>Custom servers</h2>
         <McpManagerPrimitive.CustomServers>
-          <ServerCard />
+          {() => <ServerCard />}
         </McpManagerPrimitive.CustomServers>
         <McpManagerPrimitive.AddCustomTrigger
           onClick={() => setShowForm((v) => !v)}
@@ -164,23 +163,29 @@ function ServerCard() {
 }
 
 function ToolsList() {
-  const { tools } = useMcpTools();
-  const mcp = useMcpManager();
+  const aui = useAui();
+  const servers = useAuiState((s) => s.mcp.servers);
   const [result, setResult] = useState<string>("");
 
-  const entries = Object.entries(tools);
-  if (entries.length === 0) return <p>(no connected tools)</p>;
+  const connectedTools = servers
+    .filter((s) => s.connectionState === "connected")
+    .flatMap((s) => s.tools.map((t) => ({ serverId: s.id, name: t.name })));
+
+  if (connectedTools.length === 0) return <p>(no connected tools)</p>;
   return (
     <div>
       <ul>
-        {entries.map(([key, t]) => (
-          <li key={key}>
-            <code>{key}</code>{" "}
+        {connectedTools.map((t) => (
+          <li key={`${t.serverId}__${t.name}`}>
+            <code>
+              {t.serverId}__{t.name}
+            </code>{" "}
             <button
               type="button"
               onClick={async () => {
                 try {
-                  const out = await mcp
+                  const out = await aui
+                    .mcp()
                     .server({ id: t.serverId })
                     .callTool(t.name, { text: "hello", input: "hello" });
                   setResult(JSON.stringify(out, null, 2));

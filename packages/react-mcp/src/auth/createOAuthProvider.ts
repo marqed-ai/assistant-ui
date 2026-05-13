@@ -9,13 +9,25 @@ import type { MCPAuthConfig } from "../mcp-scope";
 
 const STATE_PREFIX = "aui-mcp:";
 
+function bytesToBase64Url(bytes: Uint8Array): string {
+  let s = "";
+  for (const b of bytes) s += String.fromCharCode(b);
+  return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+function base64UrlToBytes(b64url: string): Uint8Array {
+  const padded =
+    b64url.replace(/-/g, "+").replace(/_/g, "/") +
+    "=".repeat((4 - (b64url.length % 4)) % 4);
+  const bin = atob(padded);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
 function encodeServerIdInState(serverId: string): string {
-  const b64 = btoa(unescape(encodeURIComponent(serverId)));
-  const urlSafe = b64
-    .replace(/\+/g, "-")
-    .replace(/\//g, "_")
-    .replace(/=+$/, "");
-  return `${STATE_PREFIX}${urlSafe}`;
+  const bytes = new TextEncoder().encode(serverId);
+  return `${STATE_PREFIX}${bytesToBase64Url(bytes)}`;
 }
 
 export function decodeServerIdFromState(state: string): string | null {
@@ -26,8 +38,9 @@ export function decodeServerIdFromState(state: string): string | null {
       ? state.slice(STATE_PREFIX.length)
       : state.slice(STATE_PREFIX.length, dot);
   try {
-    const b64 = encoded.replace(/-/g, "+").replace(/_/g, "/");
-    return decodeURIComponent(escape(atob(b64)));
+    return new TextDecoder("utf-8", { fatal: true }).decode(
+      base64UrlToBytes(encoded),
+    );
   } catch {
     return null;
   }

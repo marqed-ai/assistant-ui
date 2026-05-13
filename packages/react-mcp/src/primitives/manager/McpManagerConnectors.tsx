@@ -3,6 +3,10 @@ import { RenderChildrenWithAccessor, useAuiState } from "@assistant-ui/store";
 import { McpConnectorByIndexProvider } from "../../context/McpConnectorByIndexProvider";
 import type { MCPServerState } from "../../mcp-scope";
 
+// ASCII Unit Separator — never appears in MCP connector ids (uuids, urls,
+// app-provided strings).
+const SEP = "\x1f";
+
 export namespace McpManagerPrimitiveConnectors {
   export type Props = {
     /**
@@ -17,12 +21,21 @@ export namespace McpManagerPrimitiveConnectors {
 const McpManagerPrimitiveConnectorsInner: FC<{
   children: (value: { server: MCPServerState }) => ReactNode;
 }> = ({ children }) => {
-  const length = useAuiState((s) => s.mcp.connectors.length);
+  // Subscribe to the connector id list, joined to a primitive so identity
+  // is stable when the list hasn't changed. Re-renders on add/remove/reorder
+  // but not on per-item state changes.
+  const idsJoined = useAuiState((s) =>
+    s.mcp.connectors.map((c) => c.id).join(SEP),
+  );
+  const ids = useMemo(
+    () => (idsJoined ? idsJoined.split(SEP) : []),
+    [idsJoined],
+  );
 
   return useMemo(() => {
-    if (length === 0) return null;
-    return Array.from({ length }, (_, index) => (
-      <McpConnectorByIndexProvider key={index} index={index}>
+    if (ids.length === 0) return null;
+    return ids.map((id, index) => (
+      <McpConnectorByIndexProvider key={id} index={index}>
         <RenderChildrenWithAccessor
           getItemState={(aui) => aui.mcp().connector({ index }).getState()}
         >
@@ -36,7 +49,7 @@ const McpManagerPrimitiveConnectorsInner: FC<{
         </RenderChildrenWithAccessor>
       </McpConnectorByIndexProvider>
     ));
-  }, [length, children]);
+  }, [ids, children]);
 };
 
 /**

@@ -60,7 +60,7 @@ packages/react-mcp/
 
 ## Public API surface
 
-After the v0.1 simplification, the package exports exactly:
+After the v0.1 simplification, the package's runtime surface is:
 
 | Export | Purpose |
 | --- | --- |
