@@ -1,156 +1,98 @@
 "use client";
 
 /**
- * Reproduction for
+ * Minimal reproduction for
  * https://github.com/assistant-ui/assistant-ui/issues/3652
  *
- * Uses `useLocalRuntime` + a `ThreadHistoryAdapter` that returns
- * messages on the first thread load and an empty thread on
- * subsequent loads. This mirrors the bug-report environment — a
- * thread persistence layer that fires async notifications when a
- * thread retargets to an empty list while older subtrees are still
- * mounted.
+ *   tapClientLookup: Index N out of bounds (length: M)
  *
- * Steps:
- *   1) `pnpm --filter repro-3652 dev`
- *   2) Open the dev URL.
- *   3) Page mounts with thread loaded (2 messages from history).
- *   4) Click "Switch to a new thread".
+ * Run `pnpm --filter repro-3652 dev`, open the page, watch the
+ * DevTools console — the error appears within a few seconds.
  *
- * Expected (bug): console shows
+ * Three ingredients:
+ *   1. Many tap-driven index-keyed subscribers — `Messages` reads
+ *      the list length via `useAuiState`, then maps to `REPLICAS`
+ *      copies of `MessageByIndex` with `i % len` indices. Per-render
+ *      cost exceeds the React 19 frame budget (forcing time-slicing)
+ *      and shrinks change half the surviving children's `index`
+ *      prop (forcing MessageByIndex to re-subscribe mid-flight).
+ *   2. `startTransition` around `setMessages` so the parent
+ *      re-render is low-priority and interruptible.
+ *   3. Interval-driven churn that shrinks and grows the list.
  *
- *     tapClientLookup: Index N out of bounds (length: 0)
- *
- * or some related stale-subscriber TypeError.
+ * Note on the open-coded `Messages`: we don't use
+ * `ThreadPrimitive.Messages` because it memoizes its child array on
+ * `messagesLength` and wraps `MessageByIndex` in `React.memo` — so
+ * surviving children don't see prop changes on a length toggle, and
+ * the race window doesn't open under synthetic churn. Seluj78's app
+ * hits the bug via real WS-driven multi-fiber load; this repro
+ * substitutes that load with the `i % len` reshuffling pattern.
  */
 
-import { useMemo } from "react";
+import { startTransition, useEffect, useState } from "react";
 import {
   AssistantRuntimeProvider,
-  ExportedMessageRepository,
-  RuntimeAdapterProvider,
   ThreadPrimitive,
-  useLocalRuntime,
   useAuiState,
-  type ChatModelAdapter,
-  type ThreadHistoryAdapter,
+  useExternalStoreRuntime,
   type ThreadMessageLike,
 } from "@assistant-ui/react";
 
-const noOp: ChatModelAdapter = { async *run() {} };
+const REPLICAS = 200;
 
-const TWO_MESSAGES: ThreadMessageLike[] = [
-  { id: "m0", role: "user", content: [{ type: "text", text: "hi" }] },
-  { id: "m1", role: "assistant", content: [{ type: "text", text: "hello" }] },
-];
+const USER: ThreadMessageLike = {
+  id: "u",
+  role: "user",
+  content: [{ type: "text", text: "hi" }],
+};
+const ASSISTANT: ThreadMessageLike = {
+  id: "a",
+  role: "assistant",
+  content: [{ type: "text", text: "hello" }],
+};
 
-function MessagesByLength() {
+const Message = () => null;
+
+function Messages() {
   const len = useAuiState((s) => s.thread.messages.length);
-  if (len === 0) return <p style={{ opacity: 0.6 }}>(no messages)</p>;
-  return (
-    <ul style={{ paddingLeft: 18 }}>
-      {Array.from({ length: len }, (_, index) => (
-        <li key={index}>
-          <ThreadPrimitive.MessageByIndex
-            index={index}
-            components={{ Message: MessageRow }}
-          />
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-function MessageRow() {
-  const role = useAuiState((s) => s.message.role);
-  return <span>[{role}]</span>;
-}
-
-function SwitchPanel() {
-  // Read from the runtime via the AUI proxy so we don't need to
-  // thread a runtime ref through.
-  const len = useAuiState((s) => s.thread.messages.length);
-  return (
-    <div style={{ marginTop: 12 }}>
-      <button
-        type="button"
-        onClick={() => {
-          // We rely on useAui at click time to find the active
-          // runtime; see the click handler below.
-          const ev = new CustomEvent("repro-3652:switch");
-          window.dispatchEvent(ev);
-        }}
-        style={{
-          padding: "8px 14px",
-          background: "#222",
-          color: "white",
-          border: 0,
-          borderRadius: 4,
-          cursor: "pointer",
-        }}
-      >
-        Switch to a new thread (currently {len})
-      </button>
-    </div>
-  );
-}
-
-function Inner() {
-  // Bounce switchToNewThread through a window event so the click
-  // handler doesn't need a runtime ref — we wire it up imperatively
-  // via assistantRuntimeProvider's underlying runtime.
   return (
     <>
-      <h1 style={{ fontSize: 20, fontWeight: 600 }}>Issue #3652 repro</h1>
-      <p>
-        Mount with 2 messages (loaded from <code>ThreadHistoryAdapter</code>),
-        then click switch. Open DevTools console.
-      </p>
-      <MessagesByLength />
-      <SwitchPanel />
+      {Array.from({ length: len * REPLICAS }, (_, i) => (
+        <ThreadPrimitive.MessageByIndex
+          key={i}
+          index={i % len}
+          components={{ Message }}
+        />
+      ))}
     </>
   );
 }
 
 export default function Page() {
-  const history: ThreadHistoryAdapter = useMemo(() => {
-    let calls = 0;
-    return {
-      load: async () => {
-        calls += 1;
-        if (calls === 1) {
-          return ExportedMessageRepository.fromArray(TWO_MESSAGES);
-        }
-        return { messages: [] };
-      },
-      append: async () => {},
-    };
+  const [messages, setMessages] = useState([USER, ASSISTANT]);
+
+  const runtime = useExternalStoreRuntime({
+    messages,
+    isRunning: false,
+    convertMessage: (m: ThreadMessageLike) => m,
+    onNew: async () => {},
+  });
+
+  useEffect(() => {
+    const id = setInterval(() => {
+      startTransition(() => {
+        setMessages((m) => (m.length === 2 ? [USER] : [USER, ASSISTANT]));
+      });
+    }, 16);
+    return () => clearInterval(id);
   }, []);
 
   return (
-    <RuntimeAdapterProvider adapters={{ history }}>
-      <RuntimeRoot />
-    </RuntimeAdapterProvider>
-  );
-}
-
-function RuntimeRoot() {
-  const runtime = useLocalRuntime(noOp);
-
-  // Bridge the switch button's window event into a real
-  // runtime.threads.switchToNewThread() call. This avoids needing a
-  // ref through the tree.
-  if (typeof window !== "undefined") {
-    (window as unknown as { __repro_runtime: typeof runtime }).__repro_runtime =
-      runtime;
-    window.addEventListener("repro-3652:switch", () => {
-      void runtime.threads.switchToNewThread();
-    });
-  }
-
-  return (
     <AssistantRuntimeProvider runtime={runtime}>
-      <Inner />
+      <h1 style={{ fontSize: 16, padding: 8 }}>
+        Issue #3652 — open DevTools, wait a few seconds
+      </h1>
+      <Messages />
     </AssistantRuntimeProvider>
   );
 }
