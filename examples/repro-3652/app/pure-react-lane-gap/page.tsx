@@ -57,9 +57,7 @@ class ItemsStore {
   getRoleAt = (index: number): string => {
     const items = this.state.items;
     if (index < 0 || index >= items.length) {
-      throw new Error(
-        `Index ${index} out of bounds (length: ${items.length})`,
-      );
+      throw new Error(`Index ${index} out of bounds (length: ${items.length})`);
     }
     return items[index]!.role;
   };
@@ -162,8 +160,8 @@ export default function LaneGapPage() {
           fontSize: 12,
         }}
       >
-        <strong>Pure React — lane-gap experiment</strong> · tick: {tick}{" "}
-        · errors: {errors}
+        <strong>Pure React — lane-gap experiment</strong> · tick: {tick} ·
+        errors: {errors}
         {errors > 0 && <pre style={{ margin: 0 }}>{latest}</pre>}
       </div>
       <Items items={items} />

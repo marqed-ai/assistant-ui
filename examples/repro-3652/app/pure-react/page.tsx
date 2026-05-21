@@ -41,9 +41,7 @@ class ItemsStore {
   getRoleAt = (index: number): string => {
     const items = this.state.items;
     if (index < 0 || index >= items.length) {
-      throw new Error(
-        `Index ${index} out of bounds (length: ${items.length})`,
-      );
+      throw new Error(`Index ${index} out of bounds (length: ${items.length})`);
     }
     return items[index]!.role;
   };
@@ -66,11 +64,7 @@ function ItemAtIndex({ index }: { index: number }) {
 }
 
 function Items() {
-  const len = useSyncExternalStore(
-    store.subscribe,
-    store.getLength,
-    () => 0,
-  );
+  const len = useSyncExternalStore(store.subscribe, store.getLength, () => 0);
   return (
     <>
       {Array.from({ length: len * REPLICAS }, (_, i) => (
@@ -148,8 +142,8 @@ export default function PureReactPage() {
           fontSize: 12,
         }}
       >
-        <strong>Pure React control</strong> · tick: {tick} · errors:{" "}
-        {errors} · mode: {mode}
+        <strong>Pure React control</strong> · tick: {tick} · errors: {errors} ·
+        mode: {mode}
         {errors > 0 && <pre style={{ margin: 0 }}>{latest}</pre>}
       </div>
       <div style={{ display: "flex", gap: 8, padding: 8 }}>
