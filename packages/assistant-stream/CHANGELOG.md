@@ -1,5 +1,11 @@
 # assistant-stream
 
+## 0.3.60
+
+### Patch Changes
+
+- [#10969](https://github.com/assistant-ui/assistant-ui/pull/10969) [`d100669`](https://github.com/assistant-ui/assistant-ui/commit/d1006697e3dcea18a4757fa08923f99558a426ce) - handle AI SDK v7 `reset-step` by discarding the failed step's parts and queued tool calls. earlier steps keep their content and pending tool results. tools already running may finish, and the stream ignores late results, argument deltas, and approvals for discarded calls. the data stream format does not carry the reset yet, so data stream clients still see both attempts. ([@pratik340](https://github.com/pratik340))
+
 ## 0.3.59
 
 ### Patch Changes

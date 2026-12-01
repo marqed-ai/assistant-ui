@@ -1,5 +1,13 @@
 # create-assistant-ui
 
+## 0.0.101
+
+### Patch Changes
+
+- [#11009](https://github.com/assistant-ui/assistant-ui/pull/11009) [`6023113`](https://github.com/assistant-ui/assistant-ui/commit/602311321737b89149c18a788b4edabfb82de178) - chore: update dependencies ([@rupic-app](https://github.com/apps/rupic-app))
+- Updated dependencies [[`8fbdf3e`](https://github.com/assistant-ui/assistant-ui/commit/8fbdf3e3e22acf7679a09acaccfd955d18aa495f), [`841473e`](https://github.com/assistant-ui/assistant-ui/commit/841473edc848c271f5233ce4e497ae0671cb281a), [`d95a63e`](https://github.com/assistant-ui/assistant-ui/commit/d95a63e7d1b1dfec28ab5ce7d85563d7a57c122e), [`5b7dc71`](https://github.com/assistant-ui/assistant-ui/commit/5b7dc71ed3be43cb72736365f9562e071dc6e638), [`6023113`](https://github.com/assistant-ui/assistant-ui/commit/602311321737b89149c18a788b4edabfb82de178), [`33873da`](https://github.com/assistant-ui/assistant-ui/commit/33873dae5df9a5fd3a53aa5199c70f8779044c19), [`f4a873e`](https://github.com/assistant-ui/assistant-ui/commit/f4a873e131008e4b8919d3a2148022c2528fb7fe), [`1503639`](https://github.com/assistant-ui/assistant-ui/commit/1503639fd82dcdf12a1aa49134201e725e1c2557), [`022d8f8`](https://github.com/assistant-ui/assistant-ui/commit/022d8f8972233d676ad1dd18a780b5a9c512b42b)]:
+  - assistant-ui@0.0.138
+
 ## 0.0.100
 
 ### Patch Changes

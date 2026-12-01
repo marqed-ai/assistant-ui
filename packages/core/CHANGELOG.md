@@ -1,5 +1,33 @@
 # @assistant-ui/core
 
+## 0.3.39
+
+### Patch Changes
+
+- [#10997](https://github.com/assistant-ui/assistant-ui/pull/10997) [`8451ce8`](https://github.com/assistant-ui/assistant-ui/commit/8451ce89d3586acd0ef3b0a24d95eb5c2897bcac) - Select already mounted controlled threads before paint so route changes do not briefly render the previous thread. ([@rupic-app](https://github.com/apps/rupic-app))
+
+- [#10906](https://github.com/assistant-ui/assistant-ui/pull/10906) [`f2e6c73`](https://github.com/assistant-ui/assistant-ui/commit/f2e6c73fe9cffd922d156e1e1f0e2b22d58f62e5) - The error a thread method throws before the thread's runtime has mounted now points at the call that came too early: it is created at each throw, so its stack includes the frame of your code that made the call. Its message says when the placeholder thread is in place (while the thread list loads, and while an opened thread mounts) and what to do instead: call the method from an event handler, or wait until `useAuiState((s) => s.thread.isLoading)` is false. The readonly thread's error is also created where it is thrown. ([@Yonom](https://github.com/Yonom))
+
+- [#11019](https://github.com/assistant-ui/assistant-ui/pull/11019) [`cdcc62e`](https://github.com/assistant-ui/assistant-ui/commit/cdcc62ea5b3695d414678e20e2f4790d6c7b3676) - document how converted part indices and stored part IDs work in `ThreadMessageLike.content`. ([@okisdev](https://github.com/okisdev))
+
+- [#10881](https://github.com/assistant-ui/assistant-ui/pull/10881) [`289119e`](https://github.com/assistant-ui/assistant-ui/commit/289119ed2019a0f83f698be867280c9ffd69d3ff) - fix: `useExternalStoreRuntime` hands the host's new messages to the thread before the browser paints, so the thread no longer shows the previous messages for a frame (or an empty-state greeting after a load). `initialize`, `runStart` and `runEnd` still reach listeners mounted by the same update. ([@Yonom](https://github.com/Yonom))
+
+- [#10960](https://github.com/assistant-ui/assistant-ui/pull/10960) [`be7ad7a`](https://github.com/assistant-ui/assistant-ui/commit/be7ad7a218cf59fe590daf216f670d7ba79cc999) - Pressing Stop on a message sent or edited after a failed reload no longer brings back the answer the reload replaced. The thread returns to the view from before that message, and `setMessages` no longer writes the discarded answer back to the host. ([@okisdev](https://github.com/okisdev))
+
+- [#10989](https://github.com/assistant-ui/assistant-ui/pull/10989) [`a28e635`](https://github.com/assistant-ui/assistant-ui/commit/a28e635ab26423447ad9b67bd44b83934931353d) - In the external store thread runtime, evict a trailing user message when the host republishes it under a new id mid-run, so Stop does not write the stale client copy back beside the composer draft. ([@Gujiassh](https://github.com/Gujiassh))
+
+- [#10879](https://github.com/assistant-ui/assistant-ui/pull/10879) [`b691d36`](https://github.com/assistant-ui/assistant-ui/commit/b691d368a01c7874ff869a3e5e6d58557f3e88b6) - In `ExternalThread`, keep an in-transit send on screen when `loadEarlier()` prepends earlier same-role history. ([@pratik340](https://github.com/pratik340))
+
+- [#10847](https://github.com/assistant-ui/assistant-ui/pull/10847) [`db46e0b`](https://github.com/assistant-ui/assistant-ui/commit/db46e0b306e19e6af0567fdbcb2364368c0acc75) - `MessagePrimitive.GroupedParts` keeps a group mounted when a part without an identity, such as reasoning, lands ahead of the tool calls it already holds. The group keeps its earlier key while one of those tool calls stays in it, so state inside it, like an open tool group, survives. ([@samdickson22](https://github.com/samdickson22))
+
+- [#10962](https://github.com/assistant-ui/assistant-ui/pull/10962) [`d530387`](https://github.com/assistant-ui/assistant-ui/commit/d530387b3f6d9b33183ca8de8254188093617500) - fix: keep an in-transit send on screen when `loadEarlier()` prepends earlier history while only an assistant message is visible. ([@jimmyallinai](https://github.com/jimmyallinai))
+
+- [#10810](https://github.com/assistant-ui/assistant-ui/pull/10810) [`51e1678`](https://github.com/assistant-ui/assistant-ui/commit/51e1678f7d534b0d4b4934c457b194e4eb89a4cd) - `addToolResult` on the local runtime now stores the result on the open tool call when a settled call earlier in the same assistant message has the same `toolCallId`, as providers that number calls per step produce. Before, it overwrote every call with that id, so the earlier call showed and sent the new result, and the history adapter persisted it. ([@micheal0034](https://github.com/micheal0034))
+
+- [#10852](https://github.com/assistant-ui/assistant-ui/pull/10852) [`efff6a5`](https://github.com/assistant-ui/assistant-ui/commit/efff6a5152fedabd0c1cb7d641a78d8635146c20) - feat: suggestions take an optional `custom`, sent as `metadata.custom` on the message the suggestion sends ([@samdickson22](https://github.com/samdickson22))
+- Updated dependencies [[`d100669`](https://github.com/assistant-ui/assistant-ui/commit/d1006697e3dcea18a4757fa08923f99558a426ce)]:
+  - assistant-stream@0.3.60
+
 ## 0.3.38
 
 ### Patch Changes

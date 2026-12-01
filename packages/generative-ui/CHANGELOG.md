@@ -1,5 +1,13 @@
 # @assistant-ui/generative-ui
 
+## 0.0.14
+
+### Patch Changes
+
+- Updated dependencies [[`d100669`](https://github.com/assistant-ui/assistant-ui/commit/d1006697e3dcea18a4757fa08923f99558a426ce)]:
+  - assistant-stream@0.3.60
+  - generative-frame@0.0.13
+
 ## 0.0.13
 
 ### Patch Changes

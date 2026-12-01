@@ -1,5 +1,14 @@
 # @assistant-ui/react-langgraph
 
+## 0.14.43
+
+### Patch Changes
+
+- [#10811](https://github.com/assistant-ui/assistant-ui/pull/10811) [`bf2ba64`](https://github.com/assistant-ui/assistant-ui/commit/bf2ba640db60e4bd1730409e5c62ac3093db27a9) - A LangGraph run that fails with an `error` event before streaming any AI output no longer marks the previous turn's finished reply as errored. The error status now goes only to an AI message after the latest human message, so a failing follow-up (a 400 or rate-limit error, for example) leaves the earlier answer as it was. ([@micheal0034](https://github.com/micheal0034))
+- Updated dependencies [[`d100669`](https://github.com/assistant-ui/assistant-ui/commit/d1006697e3dcea18a4757fa08923f99558a426ce), [`8451ce8`](https://github.com/assistant-ui/assistant-ui/commit/8451ce89d3586acd0ef3b0a24d95eb5c2897bcac), [`f2e6c73`](https://github.com/assistant-ui/assistant-ui/commit/f2e6c73fe9cffd922d156e1e1f0e2b22d58f62e5), [`cdcc62e`](https://github.com/assistant-ui/assistant-ui/commit/cdcc62ea5b3695d414678e20e2f4790d6c7b3676), [`289119e`](https://github.com/assistant-ui/assistant-ui/commit/289119ed2019a0f83f698be867280c9ffd69d3ff), [`be7ad7a`](https://github.com/assistant-ui/assistant-ui/commit/be7ad7a218cf59fe590daf216f670d7ba79cc999), [`a28e635`](https://github.com/assistant-ui/assistant-ui/commit/a28e635ab26423447ad9b67bd44b83934931353d), [`b691d36`](https://github.com/assistant-ui/assistant-ui/commit/b691d368a01c7874ff869a3e5e6d58557f3e88b6), [`db46e0b`](https://github.com/assistant-ui/assistant-ui/commit/db46e0b306e19e6af0567fdbcb2364368c0acc75), [`d530387`](https://github.com/assistant-ui/assistant-ui/commit/d530387b3f6d9b33183ca8de8254188093617500), [`51e1678`](https://github.com/assistant-ui/assistant-ui/commit/51e1678f7d534b0d4b4934c457b194e4eb89a4cd), [`efff6a5`](https://github.com/assistant-ui/assistant-ui/commit/efff6a5152fedabd0c1cb7d641a78d8635146c20)]:
+  - assistant-stream@0.3.60
+  - @assistant-ui/core@0.3.39
+
 ## 0.14.42
 
 ### Patch Changes
